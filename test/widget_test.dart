@@ -33,4 +33,22 @@ void main() {
     expect(find.text('OFFLINE'), findsOneWidget);
     expect(find.text('Stream unavailable'), findsOneWidget);
   });
+
+  group('parseIcyTitle', () {
+    test('cuts at the first separator only', () {
+      expect(
+        RadioPlayerController.parseIcyTitle(
+          'Bob Marley - Could You Be Loved - Live',
+        ),
+        ('Bob Marley', 'Could You Be Loved - Live'),
+      );
+    });
+
+    test('keeps the whole title when there is no artist', () {
+      expect(RadioPlayerController.parseIcyTitle('Solo título'), (
+        null,
+        'Solo título',
+      ));
+    });
+  });
 }

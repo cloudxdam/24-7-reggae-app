@@ -1,8 +1,11 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:reggae_24_7/features/radio/radio_player_controller.dart';
 import 'package:reggae_24_7/features/radio/radio_player_page.dart';
 
 class MyApp extends StatelessWidget {
-  const MyApp({super.key});
+  const MyApp({super.key, this.controller});
+
+  final RadioPlayerController? controller;
 
   @override
   Widget build(BuildContext context) {
@@ -15,7 +18,7 @@ class MyApp extends StatelessWidget {
         ),
         scaffoldBackgroundColor: const Color(0xFF172B20),
       ),
-      home: const RadioPlayerPage(),
+      home: RadioPlayerPage(controller: controller),
     );
   }
 }
