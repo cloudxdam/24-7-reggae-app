@@ -108,8 +108,12 @@ class RadioPlayerController {
 
   void _scheduleReconnect() {
     if (!_shouldBePlaying) return;
-    if (_reconnectAttempt >= _retryDelays.length) return;
+    if (_reconnectAttempt >= _retryDelays.length) {
+      debugPrint('reconnect gave up after $_reconnectAttempt attempts');
+      return;
+    }
     final delay = _retryDelays[_reconnectAttempt++];
+    debugPrint('reconnect attempt $_reconnectAttempt/3 in ${delay.inSeconds}s');
     _reconnectTimer?.cancel();
     _reconnectTimer = Timer(delay, () => _retryPlayback());
   }
