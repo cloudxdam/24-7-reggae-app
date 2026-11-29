@@ -22,10 +22,13 @@ class RadioPlayerController {
     isLive: true,
   );
 
-  static final Uri _stationUri = Uri.parse('https://jointil.com/stream-reggae');
+  static final Uri _defaultStationUri = Uri.parse(
+    'https://jointil.com/stream-reggae',
+  );
 
   // Tag the live source so system media controls identify the station.
-  final AudioSource _radioSource = AudioSource.uri(_stationUri, tag: _baseItem);
+  final Uri _stationUri;
+  final AudioSource _radioSource;
 
   static const _offlineMessage = 'Stream unavailable';
 
@@ -48,8 +51,13 @@ class RadioPlayerController {
   StreamSubscription<PlayerException>? _errorSubscription;
   StreamSubscription<IcyMetadata?>? _icySubscription;
 
-  RadioPlayerController({RadioAudioHandler? handler})
-    : _handler = handler ?? RadioAudioHandler() {
+  RadioPlayerController({RadioAudioHandler? handler, Uri? stationUri})
+    : _stationUri = stationUri ?? _defaultStationUri,
+      _radioSource = AudioSource.uri(
+        stationUri ?? _defaultStationUri,
+        tag: _baseItem,
+      ),
+      _handler = handler ?? RadioAudioHandler() {
     _handler.attachPlayer(_audioPlayer);
     _handler.mediaItem.add(_baseItem);
     _errorSubscription = _audioPlayer.errorStream.listen((error) {
