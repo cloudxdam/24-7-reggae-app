@@ -45,6 +45,9 @@ class RadioPlayerController {
     Duration(seconds: 10),
   ];
 
+  @visibleForTesting
+  int get reconnectAttempts => _reconnectAttempt;
+
   final StreamController<String?> _errorController =
       StreamController<String?>.broadcast();
 
@@ -117,14 +120,24 @@ class RadioPlayerController {
 
   void _scheduleReconnect() {
     if (!_shouldBePlaying) return;
+    // One failure episode schedules one retry: the error stream and the
+    // setAudioSource catch can both report the same dead source.
+    if (_reconnectTimer != null) return;
     if (_reconnectAttempt >= _retryDelays.length) {
       debugPrint('reconnect gave up after $_reconnectAttempt attempts');
       return;
     }
     final delay = _retryDelays[_reconnectAttempt++];
     debugPrint('reconnect attempt $_reconnectAttempt/3 in ${delay.inSeconds}s');
+    _reconnectTimer = Timer(delay, () {
+      _reconnectTimer = null;
+      _retryPlayback();
+    });
+  }
+
+  void _cancelReconnect() {
     _reconnectTimer?.cancel();
-    _reconnectTimer = Timer(delay, () => _retryPlayback());
+    _reconnectTimer = null;
   }
 
   Future<void> _retryPlayback() async {
@@ -143,7 +156,7 @@ class RadioPlayerController {
   Future<void> togglePlayback() async {
     if (_audioPlayer.playing && _lastError == null) {
       _shouldBePlaying = false;
-      _reconnectTimer?.cancel();
+      _cancelReconnect();
       await _audioPlayer.pause();
       return;
     }
@@ -152,7 +165,7 @@ class RadioPlayerController {
     final recovering = _lastError != null;
     _shouldBePlaying = true;
     _reconnectAttempt = 0;
-    _reconnectTimer?.cancel();
+    _cancelReconnect();
     _setError(null);
 
     try {
@@ -171,7 +184,7 @@ class RadioPlayerController {
 
   Future<void> dispose() async {
     _shouldBePlaying = false;
-    _reconnectTimer?.cancel();
+    _cancelReconnect();
     await _errorSubscription?.cancel();
     await _errorController.close();
     await _icySubscription?.cancel();
