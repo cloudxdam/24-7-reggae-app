@@ -18,6 +18,7 @@ class RadioPlayerController {
   static final MediaItem _baseItem = MediaItem(
     id: 'joint-radio-reggae',
     title: 'Joint Radio Reggae',
+    album: 'Joint Radio Reggae',
     isLive: true,
   );
 
