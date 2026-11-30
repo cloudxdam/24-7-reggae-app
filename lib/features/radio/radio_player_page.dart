@@ -44,7 +44,7 @@ class _RadioPlayerPageState extends State<RadioPlayerPage> {
                     Align(
                       alignment: Alignment.topCenter,
                       child: Padding(
-                        padding: const EdgeInsets.only(top: 32),
+                        padding: const EdgeInsets.only(top: 96),
                         child: Text(
                           '24-7 Reggae',
                           style: Theme.of(context).textTheme.headlineLarge
@@ -99,37 +99,37 @@ class _RadioPlayerPageState extends State<RadioPlayerPage> {
                         child: Column(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            SizedBox(
-                              width: 80,
-                              child: Badge(
-                                backgroundColor: error != null
-                                    ? const Color(0xFFF5A623)
-                                    : isPlaying
-                                    ? const Color(0xFFDA121A)
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .secondaryContainer,
-                                textColor: error != null
-                                    ? Colors.black
-                                    : isPlaying
-                                    ? Colors.white
-                                    : Theme.of(context)
-                                          .colorScheme
-                                          .onSecondaryContainer,
-                                textStyle: Theme.of(context)
-                                    .textTheme
-                                    .labelLarge,
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 12,
-                                  vertical: 6,
-                                ),
-                                label: Text(
+                            Badge(
+                              backgroundColor: error != null
+                                  ? const Color(0xFFF5A623)
+                                  : isPlaying
+                                  ? const Color(0xFFDA121A)
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .secondaryContainer,
+                              textColor: error != null
+                                  ? Colors.black
+                                  : isPlaying
+                                  ? Colors.white
+                                  : Theme.of(context)
+                                        .colorScheme
+                                        .onSecondaryContainer,
+                              textStyle: Theme.of(context).textTheme.labelLarge,
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 6,
+                              ),
+                              label: SizedBox(
+                                width: 64,
+                                child: Text(
                                   error != null
                                       ? 'OFFLINE'
                                       : (isPlaying ? 'LIVE' : 'PAUSED'),
+                                  textAlign: TextAlign.center,
                                 ),
                               ),
                             ),
+
                             const SizedBox(height: 16),
                             StreamBuilder<String?>(
                               stream: _controller.trackTitleStream,
