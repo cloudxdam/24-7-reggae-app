@@ -39,11 +39,17 @@ class RadioPlayerController {
   bool _shouldBePlaying = false;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
-  static const List<Duration> _retryDelays = [
-    Duration(seconds: 2),
-    Duration(seconds: 5),
-    Duration(seconds: 10),
+
+  // Joint Radio's FAQ caps third-party clients at one request per
+  // minute per IP: never schedule two connection attempts closer
+  // than this list's first entry.
+  static const defaultRetryDelays = <Duration>[
+    Duration(seconds: 60),
+    Duration(seconds: 120),
+    Duration(seconds: 240),
   ];
+
+  final List<Duration> _retryDelays;
 
   @visibleForTesting
   int get reconnectAttempts => _reconnectAttempt;
@@ -54,13 +60,17 @@ class RadioPlayerController {
   StreamSubscription<PlayerException>? _errorSubscription;
   StreamSubscription<IcyMetadata?>? _icySubscription;
 
-  RadioPlayerController({RadioAudioHandler? handler, Uri? stationUri})
-    : _stationUri = stationUri ?? _defaultStationUri,
-      _radioSource = AudioSource.uri(
-        stationUri ?? _defaultStationUri,
-        tag: _baseItem,
-      ),
-      _handler = handler ?? RadioAudioHandler() {
+  RadioPlayerController({
+    RadioAudioHandler? handler,
+    Uri? stationUri,
+    List<Duration>? retryDelays,
+  }) : _retryDelays = retryDelays ?? defaultRetryDelays,
+       _stationUri = stationUri ?? _defaultStationUri,
+       _radioSource = AudioSource.uri(
+         stationUri ?? _defaultStationUri,
+         tag: _baseItem,
+       ),
+       _handler = handler ?? RadioAudioHandler() {
     _handler.attachPlayer(_audioPlayer);
     _handler.mediaItem.add(_baseItem);
     _errorSubscription = _audioPlayer.errorStream.listen((error) {

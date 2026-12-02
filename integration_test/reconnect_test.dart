@@ -11,6 +11,11 @@ void main() {
     final controller = RadioPlayerController(
       // RFC 6761: .invalid never resolves -> fast, deterministic DNS failure.
       stationUri: Uri.parse('https://example.invalid/stream'),
+      retryDelays: const [
+        Duration(seconds: 2),
+        Duration(seconds: 5),
+        Duration(seconds: 10),
+      ],
     );
     await tester.pumpWidget(
       MaterialApp(home: RadioPlayerPage(controller: controller)),
