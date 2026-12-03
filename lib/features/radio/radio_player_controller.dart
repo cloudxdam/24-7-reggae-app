@@ -34,8 +34,10 @@ class RadioPlayerController {
 
   String? _lastError;
 
-  // Reconnect policy: only while the user wants playback, and at most
-  // three tries per tap. Delays back off so a dead stream is not hammered.
+  // Reconnect policy: only while the user wants playback. Retries never
+  // give up — a capped backoff heals the stream by itself when the
+  // network returns — and spacing honors the station's one-per-minute
+  // rate limit.
   bool _shouldBePlaying = false;
   Timer? _reconnectTimer;
   int _reconnectAttempt = 0;
@@ -51,6 +53,23 @@ class RadioPlayerController {
 
   final List<Duration> _retryDelays;
 
+  bool _disposed = false;
+
+  /// Minimum spacing between connection attempts (Joint Radio FAQ:
+  /// one request per minute per IP).
+  static const defaultMinAttemptInterval = Duration(seconds: 60);
+  final Duration _minAttemptInterval;
+  DateTime? _lastAttemptAt;
+  int _connectionAttempts = 0;
+
+  @visibleForTesting
+  int get connectionAttempts => _connectionAttempts;
+
+  /// Delay before retry [attempt] (zero-based), capped at the last entry
+  /// so a long outage never gives up but never hammers the server either.
+  static Duration delayFor(int attempt, List<Duration> delays) =>
+      delays[attempt < delays.length ? attempt : delays.length - 1];
+
   @visibleForTesting
   int get reconnectAttempts => _reconnectAttempt;
 
@@ -64,7 +83,9 @@ class RadioPlayerController {
     RadioAudioHandler? handler,
     Uri? stationUri,
     List<Duration>? retryDelays,
+    Duration? minAttemptInterval,
   }) : _retryDelays = retryDelays ?? defaultRetryDelays,
+       _minAttemptInterval = minAttemptInterval ?? defaultMinAttemptInterval,
        _stationUri = stationUri ?? _defaultStationUri,
        _radioSource = AudioSource.uri(
          stationUri ?? _defaultStationUri,
@@ -72,6 +93,9 @@ class RadioPlayerController {
        ),
        _handler = handler ?? RadioAudioHandler() {
     _handler.attachPlayer(_audioPlayer);
+    _handler.onPlay = _onNotificationPlay;
+    _handler.onPause = _onNotificationPause;
+    _handler.onStop = _onNotificationPause; // stop = pause for the policy
     _handler.mediaItem.add(_baseItem);
     _errorSubscription = _audioPlayer.errorStream.listen((error) {
       debugPrint('audio error: code=${error.code} msg=${error.message}');
@@ -133,12 +157,8 @@ class RadioPlayerController {
     // One failure episode schedules one retry: the error stream and the
     // setAudioSource catch can both report the same dead source.
     if (_reconnectTimer != null) return;
-    if (_reconnectAttempt >= _retryDelays.length) {
-      debugPrint('reconnect gave up after $_reconnectAttempt attempts');
-      return;
-    }
-    final delay = _retryDelays[_reconnectAttempt++];
-    debugPrint('reconnect attempt $_reconnectAttempt/3 in ${delay.inSeconds}s');
+    final delay = delayFor(_reconnectAttempt++, _retryDelays);
+    debugPrint('reconnect attempt $_reconnectAttempt in ${delay.inSeconds}s');
     _reconnectTimer = Timer(delay, () {
       _reconnectTimer = null;
       _retryPlayback();
@@ -150,9 +170,24 @@ class RadioPlayerController {
     _reconnectTimer = null;
   }
 
+  void _onNotificationPlay() {
+    if (_disposed) return;
+    _shouldBePlaying = true;
+    if (_lastError != null) _scheduleReconnect();
+  }
+
+  void _onNotificationPause() {
+    if (_disposed) return;
+    _shouldBePlaying = false;
+    _cancelReconnect();
+    _reconnectAttempt = 0; // fresh backoff if playback is requested again
+  }
+
   Future<void> _retryPlayback() async {
     if (!_shouldBePlaying) return;
     try {
+      _lastAttemptAt = DateTime.now();
+      _connectionAttempts++;
       await _audioPlayer.setAudioSource(_freshSource());
       _setError(null); // source loaded → stream reachable again
       _reconnectAttempt = 0;
@@ -174,12 +209,32 @@ class RadioPlayerController {
     // Capture before _setError(null) clears it below.
     final recovering = _lastError != null;
     _shouldBePlaying = true;
+
+    // Coalesce: at most one connection attempt per policy window, no
+    // matter how many taps land while one is pending.
+    final needsRequest = _audioPlayer.audioSource == null || recovering;
+    final lastAttempt = _lastAttemptAt;
+    if (needsRequest &&
+        lastAttempt != null &&
+        DateTime.now().difference(lastAttempt) < _minAttemptInterval) {
+      if (_reconnectTimer == null && recovering) {
+        // Nothing pending (e.g. after an external stop): arm the
+        // standard schedule so the tap is not lost.
+        _reconnectAttempt = 0;
+        _scheduleReconnect();
+      }
+      debugPrint('tap coalesced: attempt already made recently');
+      return;
+    }
+
     _reconnectAttempt = 0;
     _cancelReconnect();
     _setError(null);
 
     try {
       if (_audioPlayer.audioSource == null || recovering) {
+        _lastAttemptAt = DateTime.now();
+        _connectionAttempts++;
         await _audioPlayer.setAudioSource(
           recovering ? _freshSource() : _radioSource,
         );
@@ -193,6 +248,7 @@ class RadioPlayerController {
   }
 
   Future<void> dispose() async {
+    _disposed = true;
     _shouldBePlaying = false;
     _cancelReconnect();
     await _errorSubscription?.cancel();

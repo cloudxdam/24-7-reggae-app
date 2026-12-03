@@ -7,7 +7,9 @@ import 'package:reggae_24_7/features/radio/radio_player_page.dart';
 void main() {
   IntegrationTestWidgetsFlutterBinding.ensureInitialized();
 
-  testWidgets('backs off three times against a dead endpoint', (tester) async {
+  testWidgets('backs off against a dead endpoint without giving up', (
+    tester,
+  ) async {
     final controller = RadioPlayerController(
       // RFC 6761: .invalid never resolves -> fast, deterministic DNS failure.
       stationUri: Uri.parse('https://example.invalid/stream'),
@@ -28,14 +30,20 @@ void main() {
     expect(find.text('OFFLINE'), findsOneWidget);
     expect(find.text('Stream unavailable'), findsOneWidget);
     expect(controller.reconnectAttempts, 1);
+    expect(controller.connectionAttempts, 1);
 
-    // 2) Full backoff: 2s + 5s + 10s -> gives up on attempt 3.
+    // Extra taps while a retry is pending must not issue requests.
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    expect(controller.connectionAttempts, 1);
+
+    // 2) Full backoff: 2s + 5s + 10s -> third retry scheduled.
     await _waitFor(() => controller.reconnectAttempts == 3, 40, tester);
     expect(find.text('OFFLINE'), findsOneWidget); // still stable, no crash.
 
-    // 3) A new tap reopens the budget (reset to 0 -> attempt 1).
-    await tester.tap(find.byIcon(Icons.play_arrow));
-    await _waitFor(() => controller.reconnectAttempts == 1, 15, tester);
+    // 3) No give-up: the fourth attempt must schedule itself (capped delay).
+    await _waitFor(() => controller.reconnectAttempts == 4, 30, tester);
+    await _waitFor(() => controller.connectionAttempts == 4, 30, tester);
   });
 }
 
