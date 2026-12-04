@@ -29,6 +29,13 @@ void main() {
     await _waitFor(() => controller.currentError != null, 15, tester);
     expect(find.text('OFFLINE'), findsOneWidget);
     expect(find.text('Stream unavailable'), findsOneWidget);
+    expect(find.text('Reconnecting…'), findsOneWidget);
+    expect(
+      tester.widget<IconButton>(find.byType(IconButton)).onPressed,
+      isNull,
+    );
+    await tester.tap(find.byIcon(Icons.play_arrow));
+    await tester.tap(find.byIcon(Icons.play_arrow));
     expect(controller.reconnectAttempts, 1);
     expect(controller.connectionAttempts, 1);
 

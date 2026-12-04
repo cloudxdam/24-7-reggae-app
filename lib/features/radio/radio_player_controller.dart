@@ -5,6 +5,26 @@ import 'package:just_audio/just_audio.dart';
 import 'package:reggae_24_7/features/radio/radio_audio_handler.dart';
 import 'package:flutter/foundation.dart';
 
+/// What the connection is doing, so the page can tell the user.
+sealed class RadioConnectionState {
+  const RadioConnectionState();
+}
+
+/// A connection attempt is in flight right now.
+final class Connecting extends RadioConnectionState {
+  const Connecting();
+}
+
+/// Waiting for the next scheduled retry (station's one-per-minute rule).
+final class Reconnecting extends RadioConnectionState {
+  const Reconnecting();
+}
+
+/// No attempt in flight and none scheduled.
+final class ConnectionIdle extends RadioConnectionState {
+  const ConnectionIdle();
+}
+
 /// Controls playback of the station's live stream.
 ///
 /// Created and disposed by the page that displays it.
@@ -76,6 +96,10 @@ class RadioPlayerController {
   final StreamController<String?> _errorController =
       StreamController<String?>.broadcast();
 
+  final StreamController<RadioConnectionState> _connectionController =
+      StreamController<RadioConnectionState>.broadcast();
+  RadioConnectionState _connectionState = const ConnectionIdle();
+
   StreamSubscription<PlayerException>? _errorSubscription;
   StreamSubscription<IcyMetadata?>? _icySubscription;
 
@@ -137,6 +161,16 @@ class RadioPlayerController {
   String? get currentError => _lastError;
   Stream<String?> get errorStream => _errorController.stream;
 
+  RadioConnectionState get currentConnectionState => _connectionState;
+  Stream<RadioConnectionState> get connectionStateStream =>
+      _connectionController.stream;
+
+  void _setConnectionState(RadioConnectionState state) {
+    if (state.runtimeType == _connectionState.runtimeType) return;
+    _connectionState = state;
+    _connectionController.add(state);
+  }
+
   void _setError(String? message) {
     if (_lastError == message) return;
     _lastError = message;
@@ -163,6 +197,7 @@ class RadioPlayerController {
       _reconnectTimer = null;
       _retryPlayback();
     });
+    _setConnectionState(const Reconnecting());
   }
 
   void _cancelReconnect() {
@@ -181,14 +216,17 @@ class RadioPlayerController {
     _shouldBePlaying = false;
     _cancelReconnect();
     _reconnectAttempt = 0; // fresh backoff if playback is requested again
+    _setConnectionState(const ConnectionIdle());
   }
 
   Future<void> _retryPlayback() async {
     if (!_shouldBePlaying) return;
     try {
+      _setConnectionState(const Connecting());
       _lastAttemptAt = DateTime.now();
       _connectionAttempts++;
       await _audioPlayer.setAudioSource(_freshSource());
+      _setConnectionState(const ConnectionIdle());
       _setError(null); // source loaded → stream reachable again
       _reconnectAttempt = 0;
       // Do not await: a live stream Future completes when playback stops or pauses.
@@ -235,9 +273,11 @@ class RadioPlayerController {
       if (_audioPlayer.audioSource == null || recovering) {
         _lastAttemptAt = DateTime.now();
         _connectionAttempts++;
+        _setConnectionState(const Connecting());
         await _audioPlayer.setAudioSource(
           recovering ? _freshSource() : _radioSource,
         );
+        _setConnectionState(const ConnectionIdle());
       }
 
       // Do not await: a live stream Future completes when playback stops or pauses.
@@ -255,5 +295,6 @@ class RadioPlayerController {
     await _errorController.close();
     await _icySubscription?.cancel();
     await _audioPlayer.dispose();
+    await _connectionController.close();
   }
 }
