@@ -11,14 +11,28 @@ class RadioAudioHandler extends BaseAudioHandler {
   // must not overwrite the explicit idle state emitted on stop.
   bool _stopped = false;
 
-  @override
-  Future<void> play() => _player?.play() ?? Future<void>.value();
+  // Set by the controller: notification buttons must also steer the
+  // reconnect policy — retries never give up, so an external pause
+  // has to cancel them or playback would come back on its own.
+  void Function()? onPlay;
+  void Function()? onPause;
+  void Function()? onStop;
 
   @override
-  Future<void> pause() => _player?.pause() ?? Future<void>.value();
+  Future<void> play() async {
+    onPlay?.call();
+    await _player?.play();
+  }
+
+  @override
+  Future<void> pause() async {
+    onPause?.call();
+    await _player?.pause();
+  }
 
   @override
   Future<void> stop() async {
+    onStop?.call();
     _stopped = true;
     await _player?.stop();
     playbackState.add(
