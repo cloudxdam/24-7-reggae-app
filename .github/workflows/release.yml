@@ -19,6 +19,7 @@ jobs:
           cache: true
       - run: flutter build apk --release
       - run: flutter build web --release --no-wasm-dry-run
+      - run: sudo apt-get update && sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev
       - run: flutter build linux --release
       - run: tar -czf reggae-24-7-linux-x64.tar.gz -C build/linux/x64/release/bundle .
       - run: mv build/app/outputs/flutter-apk/app-release.apk reggae-24-7.apk
