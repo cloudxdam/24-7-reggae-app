@@ -95,16 +95,18 @@ def _draw(circle_fraction):
     return rgb, content
 
 
-def _save(rgb, alpha, path):
+def _save(rgb, alpha, path, size=OUT):
     rgba = rgb.convert("RGBA")
     rgba.putalpha(alpha)
-    rgba.resize((OUT, OUT), Image.LANCZOS).save(path)
+    rgba.resize((size, size), Image.LANCZOS).save(path)
     print(f"wrote {path}")
 
 
 def main():
     rgb, content = _draw(CIRCLE_LEGACY)
     _save(rgb, Image.new("L", (SS, SS), 255), "assets/icon/icon-1024.png")
+    _save(rgb, Image.new("L", (SS, SS), 255), "assets/icon/icon-256.png",
+          size=256)
 
     rgb, content = _draw(CIRCLE_FOREGROUND)
     _save(rgb, content, "assets/icon/icon-foreground-1024.png")
