@@ -1,0 +1,48 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  android-linux-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.0"
+          channel: stable
+          cache: true
+      - run: flutter build apk --release
+      - run: flutter build web --release --no-wasm-dry-run
+      - run: flutter build linux --release
+      - run: tar -czf reggae-24-7-linux-x64.tar.gz -C build/linux/x64/release/bundle .
+      - run: mv build/app/outputs/flutter-apk/app-release.apk reggae-24-7.apk
+      - run: (cd build/web && zip -qr ../../reggae-24-7-web.zip .)
+      - uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: |
+            reggae-24-7.apk
+            reggae-24-7-linux-x64.tar.gz
+            reggae-24-7-web.zip
+
+  windows:
+    needs: android-linux-web
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: "3.50.0"
+          channel: stable
+          cache: true
+      - run: flutter build windows --release
+      - run: Compress-Archive -Path build\windows\x64\runner\Release\* -DestinationPath reggae-24-7-windows-x64.zip
+      - run: gh release upload $env:GITHUB_REF_NAME reggae-24-7-windows-x64.zip --clobber
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
