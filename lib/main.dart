@@ -1,4 +1,5 @@
 import 'package:audio_service/audio_service.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:just_audio_media_kit/just_audio_media_kit.dart';
@@ -17,15 +18,18 @@ Future<void> main() async {
   // and bottom groups far enough apart that they never overlap.
   await SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]);
 
-  // Register the audio handler before runApp builds the UI.
-  final handler = await AudioService.init(
-    builder: RadioAudioHandler.new,
-    config: const AudioServiceConfig(
-      androidNotificationChannelId: 'com.dpdev.reggae247.audio',
-      androidNotificationChannelName: '24-7 Reggae',
-      androidNotificationOngoing: true,
-    ),
-  );
+  // audio_service has no Windows implementation, so skip its init there and
+  // build the handler directly. Playback still works without OS media keys.
+  final handler = !kIsWeb && defaultTargetPlatform == TargetPlatform.windows
+      ? RadioAudioHandler()
+      : await AudioService.init(
+          builder: RadioAudioHandler.new,
+          config: const AudioServiceConfig(
+            androidNotificationChannelId: 'com.dpdev.reggae247.audio',
+            androidNotificationChannelName: '24-7 Reggae',
+            androidNotificationOngoing: true,
+          ),
+        );
 
   runApp(MyApp(controller: RadioPlayerController(handler: handler)));
 }
