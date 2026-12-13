@@ -2,6 +2,10 @@
 
 A simple multi-platform radio player for listening to **Joint Radio Reggae**. Personal project, and my first app built with Flutter and Dart.
 
+<p align="center">
+  <img src="assets/images/screenshot.jpeg" width="360" alt="24-7 Reggae player">
+</p>
+
 ## Download
 
 Prebuilt binaries are attached to every [release](https://github.com/cloudxdam/24-7-reggae-app/releases):
