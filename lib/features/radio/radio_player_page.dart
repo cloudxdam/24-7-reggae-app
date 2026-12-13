@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:reggae_24_7/features/radio/radio_player_controller.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 class RadioPlayerPage extends StatefulWidget {
   const RadioPlayerPage({super.key, this.controller});
@@ -214,14 +215,31 @@ class _RadioPlayerPageState extends State<RadioPlayerPage> {
                                   },
                                 ),
                                 const SizedBox(height: 48),
-                                Text(
-                                  'by Joint Radio Reggae',
-                                  style: Theme.of(context).textTheme.bodySmall
-                                      ?.copyWith(
-                                        color: Theme.of(context)
-                                            .colorScheme
-                                            .onSurfaceVariant,
-                                      ),
+                                InkWell(
+                                  onTap: () => launchUrl(
+                                    Uri.parse(
+                                      'https://www.jointil.com/joint-radio-reggae/',
+                                    ),
+                                    mode: LaunchMode.externalApplication,
+                                  ),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    child: Text(
+                                      'by Joint Radio Reggae',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .bodySmall
+                                          ?.copyWith(
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .onSurfaceVariant,
+                                          ),
+                                    ),
+                                  ),
                                 ),
                               ],
                             ),

@@ -3,6 +3,30 @@ import 'package:material_ui/material_ui.dart';
 import 'package:reggae_24_7/app.dart';
 import 'package:reggae_24_7/features/radio/radio_player_controller.dart';
 import 'package:reggae_24_7/features/radio/radio_player_page.dart';
+import 'package:url_launcher_platform_interface/link.dart';
+import 'package:url_launcher_platform_interface/url_launcher_platform_interface.dart';
+
+class _FakeUrlLauncher extends UrlLauncherPlatform {
+  String? launchedUrl;
+
+  @override
+  LinkDelegate? get linkDelegate => null;
+
+  @override
+  Future<bool> launch(
+    String url, {
+    required bool useSafariVC,
+    required bool useWebView,
+    required bool enableJavaScript,
+    required bool enableDomStorage,
+    required bool universalLinksOnly,
+    required Map<String, String> headers,
+    String? webOnlyWindowName,
+  }) async {
+    launchedUrl = url;
+    return true;
+  }
+}
 
 class _FailingController extends RadioPlayerController {
   @override
@@ -107,5 +131,22 @@ void main() {
       tester.widget<IconButton>(find.byType(IconButton)).onPressed,
       isNull,
     );
+  });
+
+  testWidgets('tapping the station credit opens the station page', (
+    tester,
+  ) async {
+    final launcher = _FakeUrlLauncher();
+    final original = UrlLauncherPlatform.instance;
+    UrlLauncherPlatform.instance = launcher;
+    addTearDown(() => UrlLauncherPlatform.instance = original);
+
+    await tester.pumpWidget(
+      MaterialApp(home: RadioPlayerPage(controller: _ConnectingController())),
+    );
+    await tester.tap(find.text('by Joint Radio Reggae'));
+    await tester.pumpAndSettle();
+
+    expect(launcher.launchedUrl, 'https://www.jointil.com/joint-radio-reggae/');
   });
 }
